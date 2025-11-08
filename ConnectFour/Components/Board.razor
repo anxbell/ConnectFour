@@ -1,0 +1,159 @@
+@using System.Drawing
+@inject GameState State
+<HeadContent>
+    <style>
+        :root {
+            --board-bg: @ColorTranslator.ToHtml(BoardColor);
+            --player1: @ColorTranslator.ToHtml(Player1Color);
+            --player2: @ColorTranslator.ToHtml(Player2Color);
+        }
+    </style>
+</HeadContent>
+<nav>
+    @for (byte i = 0; i < 7; i++)
+    {
+        var col = i;
+        <span title="Click to play a piece" @onclick="() => PlayPiece(col)">🔽</span>
+    }
+</nav>
+<div style="display: flex; flex-direction: row; gap: 20px">
+    <div>
+        <div class="board">
+        @for (var i = 0; i < 42; i++)
+        {
+            <span class="container">
+                <span></span>
+            </span>
+        }
+        </div>
+        @for (var i = 0; i < 42; i++)
+        {
+        <span class="@pieces[i]"></span>
+        }
+        <article style="margin-top: 20px;">
+            @if (!string.IsNullOrEmpty(winnerMessage))
+            {
+                <span style="
+                    color: #0f5132;
+                    background-color: #d1e7dd;
+                    border: 1px solid #badbcc;
+                    padding: .375rem .75rem;
+                    border-radius: .25rem;
+                    display: inline-block;
+                    margin-right: .5rem;
+                ">
+                    @winnerMessage
+                </span>
+                <button @onclick="ResetGame" style="
+                    padding: .375rem .75rem;
+                    border-radius: .25rem;
+                    border: 1px solid #7a1987;
+                    background-color: #7e1987;
+                    color: white;
+                    margin-right: 0.8rem;
+                ">
+                    Reset the game
+                </button>
+            }
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <span style="
+                    color: #842029;
+                    background-color: #f8d7da;
+                    border: 1px solid #f5c2c7;
+                    padding: .375rem .75rem;
+                    border-radius: .25rem;
+                    display: inline-block;
+                    margin-right: .5rem;
+                ">
+                    @errorMessage
+                </span>
+            }
+
+            @if (!string.IsNullOrEmpty(CurrentTurn))
+            {
+                <span style="
+                    color: #055160;
+                    background-color: #cff4fc;
+                    border: 1px solid #b6effb;
+                    padding: .375rem .75rem;
+                    border-radius: .25rem;
+                    display: inline-block;
+                ">
+                    @CurrentTurn
+                </span>
+            }
+        </article>
+    </div>
+    <div>
+        <ol class="list-group list-group-numbered" style="max-width: 450px; margin-top: 1em; list-style-type: none !important;">
+            @foreach (var move in State.MoveHistory)
+            {
+                var bubbleColor = move.Player == 1 ? "var(--player1)" : "var(--player2)";
+
+                <li class="list-group-item d-flex align-items-center">
+                    <span style="
+                        display:inline-block;
+                        width:20px; height:20px;
+                        border-radius:50%;
+                        background-color:@bubbleColor;
+                        margin-right: 10px;">
+                    </span>
+                    Turn @move.Turn: Player @move.Player → Column @(@move.Column + 1), Row @move.Row
+                </li>
+            }
+        </ol>
+    </div>
+</div>
+
+@code {
+    private string[] pieces = new string[42];
+    private string winnerMessage = string.Empty;
+    private string errorMessage = string.Empty;
+
+    private string CurrentTurn => (winnerMessage == string.Empty) ? $"Player {State.PlayerTurn}'s Turn" : "";
+    private string ResetStyle => (winnerMessage == string.Empty) ? "display: none;" : "";
+
+    private void PlayPiece(byte col)
+    {
+        errorMessage = string.Empty;
+        try
+        {
+            var player = State.PlayerTurn;
+            var turn = State.CurrentTurn;
+            var landingRow = State.PlayPiece(col);
+            pieces[turn] = $"player{player} col{col} drop{landingRow}";
+        }
+        catch (ArgumentException ex)
+        {
+            errorMessage = ex.Message;
+        }
+        winnerMessage = State.CheckForWin() switch
+        {
+            GameState.WinState.Player1_Wins => "Player 1 Wins!",
+            GameState.WinState.Player2_Wins => "Player 2 Wins!",
+            GameState.WinState.Tie => "It's a tie!",
+            _ => ""
+        };
+    }
+    void ResetGame()
+    {
+        State.ResetBoard();
+        winnerMessage = string.Empty;
+        errorMessage = string.Empty;
+        pieces = new string[42];
+    }
+
+    [Parameter]
+    public Color BoardColor { get; set; } = ColorTranslator.FromHtml("yellow");
+
+    [Parameter]
+    public Color Player1Color { get; set; } = ColorTranslator.FromHtml("red");
+
+    [Parameter]
+    public Color Player2Color { get; set; } = ColorTranslator.FromHtml("blue");
+    protected override void OnInitialized()
+    {
+        State.ResetBoard();
+    }
+}
